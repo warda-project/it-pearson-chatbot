@@ -1,0 +1,101 @@
+html
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>IT Pearson Chatbot</title>
+    <style>
+        body { font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; background-color: #f4f6f9; margin: 0; padding: 0; display: flex; justify-content: center; align-items: center; height: 100vh; }
+        .chat-container { width: 400px; max-width: 90%; height: 600px; background: white; box-shadow: 0 4px 15px rgba(0,0,0,0.1); border-radius: 12px; display: flex; flex-direction: column; overflow: hidden; }
+        .chat-header { background: #0078d4; color: white; padding: 15px; text-align: center; font-weight: bold; font-size: 1.2rem; }
+        .chat-messages { flex: 1; padding: 15px; overflow-y: auto; display: flex; flex-direction: column; gap: 10px; }
+        .message { padding: 10px 15px; border-radius: 15px; max-width: 75%; font-size: 0.95rem; line-height: 1.4; }
+        .user { background: #0078d4; color: white; align-self: flex-end; border-bottom-right-radius: 2px; direction: ltr; text-align: left; }
+        .user.ar { direction: rtl; text-align: right; }
+        .bot { background: #f0f2f5; color: #333; align-self: flex-start; border-bottom-left-radius: 2px; }
+        .chat-input-area { display: flex; border-top: 1px solid #ddd; padding: 10px; background: #fff; }
+        .chat-input-area input { flex: 1; padding: 10px; border: 1px solid #ccc; border-radius: 20px; outline: none; padding-right: 15px; }
+        .chat-input-area button { background: #0078d4; color: white; border: none; padding: 10px 20px; margin-right: 5px; border-radius: 20px; cursor: pointer; font-weight: bold; }
+        .chat-input-area button:hover { background: #005a9e; }
+    </style>
+</head>
+<body>
+
+<div class="chat-container">
+    <div class="chat-header">مساعد تكنولوجيا المعلومات (Pearson)</div>
+    <div class="chat-messages" id="chat-box">
+        <div class="message bot">مرحباً! أنا مساعدك الذكي لمناهج Pearson IT (Level 2 & Level 3). كيف يمكنني مساعدتك اليوم؟</div>
+    </div>
+    <div class="chat-input-area">
+        <input type="text" id="user-input" placeholder="اكتب سؤالك هنا...">
+        <button onclick="sendMessage()">إرسال</button>
+    </div>
+</div>
+
+<script>
+    // ⚠️ ملاحظة: ضع مفتاح الـ API الخاص بك هنا (Gemini API Key)
+    const API_KEY = "AQ.Ab8RN6J2KYjH5mNicXpn1dJcixhHp9yj48CQ7M8WVqlDBKnzXw"; 
+    const API_URL = `https://generativelanguage.googleapis.com/v1beta/models/gemini-1.5-flash:generateContent?key=${API_KEY}`;
+
+    // توجيه الذكاء الاصطناعي بالمناهج المطلوبة
+    const SYSTEM_INSTRUCTION = `
+    أنت خبير ومدرس متخصص في نظام Pearson لتكنولوجيا المعلومات (IT). 
+    إجاباتك يجب أن تكون دقيقة ومستوحاة مباشرة من المناهج التالية:
+    1. Level 2 (الصف العاشر): ويشمل الوحدات الأساسية لتكنولوجيا المعلومات لهذه المرحلة.
+    2. Level 3 (الصف الحادي عشر والثاني عشر): ويشمل الوحدات المتقدمة (تطوير، شبكات، أنظمة معلومات، إلخ).
+    تحدث باللغة التي يسأل بها المستخدم (عربي أو إنجليزي). إذا كانت المعلومات خارج هذا النطاق، نبه المستخدم برفق أنك متخصص في مناهج Pearson IT فقط.
+    `;
+
+    async function sendMessage() {
+        const inputField = document.getElementById("user-input");
+        const query = inputField.value.trim();
+        if (!query) return;
+
+        appendMessage(query, 'user');
+        inputField.value = "";
+
+        appendMessage("جاري التفكير...", 'bot', 'loading');
+
+        try {
+            const response = await fetch(API_URL, {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({
+                    contents: [{ parts: [{ text: SYSTEM_INSTRUCTION + "\n\nالمستخدم يسأل: " + query }] }]
+                })
+            });
+
+            const data = await response.json();
+            document.getElementById("loading")?.remove();
+
+            const botReply = data.candidates[0].content.parts[0].text;
+            appendMessage(botReply, 'bot');
+
+        } catch (error) {
+            document.getElementById("loading")?.remove();
+            appendMessage("عذراً، حدث خطأ في الاتصال بالخادم.", 'bot');
+            console.error(error);
+        }
+    }
+
+    function appendMessage(text, sender, id = "") {
+        const chatBox = document.getElementById("chat-box");
+        const msgDiv = document.createElement("div");
+        msgDiv.classList.add("message", sender);
+        if (id) msgDiv.id = id;
+        
+        // فحص لغة النص لضبط الاتجاه
+        if(sender === 'user') {
+            const isArabic = /[\u0600-\u06FF]/.test(text);
+            if(isArabic) msgDiv.classList.add("ar");
+        }
+
+        msgDiv.innerText = text;
+        chatBox.appendChild(msgDiv);
+        chatBox.scrollTop = chatBox.scrollHeight;
+    }
+</script>
+
+</body>
+</html>
